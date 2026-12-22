@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Digital Locker: student demo</title>
+<meta name="claude:search" content="A demo digital document wallet with sample documents only. You can add, search, share and verify documents, create demo API keys and try mock API requests.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f0ff;--card:#fff;--ink:#231650;--mute:#63588a;--line:#d6ccfa;--teal:#5b2fd6;--on:#fff;--gold:#f2b320;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#140d2b;--card:#201642;--ink:#eee9ff;--mute:#afa3d6;--line:#3d2e70;--teal:#a78bfa;--on:#170c38}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#140d2b;--card:#201642;--ink:#eee9ff;--mute:#afa3d6;--line:#3d2e70;--teal:#a78bfa;--on:#170c38}
+h1{border-bottom:6px solid var(--teal);padding-bottom:12px}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:20px}
+.demo{background:var(--gold);color:#231a00;text-align:center;padding:6px 12px;font-weight:600}
+h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.05;margin:20px 0 6px;font-weight:800}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0;border-bottom:2px solid var(--line);padding-bottom:10px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;max-width:100%}
+button{cursor:pointer;font-weight:600}
+.go,nav button[aria-current=true]{background:var(--teal);color:var(--on);border-color:var(--teal)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.doc{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--card);border-left:8px dotted var(--teal);padding:14px 16px;margin:10px 0}
+.mute{color:var(--mute)}
+pre{background:var(--card);border:1px solid var(--line);padding:12px;overflow-x:auto;border-radius:8px;font-size:13px}
+#msg{min-height:1.5em;font-weight:600;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="demo">Demo project with made-up data. Not DigiLocker and not a government service. Don’t enter real ID numbers.</div>
+<main>
+<h1>Digital Locker</h1>
+<p class="mute">A practice document wallet with sample data. Everything stays in this browser.</p>
+<nav id="nav"></nav>
+<p id="msg" role="status"></p>
+<section id="view"></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+const types={'School marksheet':'Sample Exam Board','Driving permit':'Sample Transport Office','Tax card':'Sample Revenue Office','Degree certificate':'Sample University'};
+const people=['Asha Sample','Bharat Demo','Charu Test','Dev Example','Esha Mock'];
+let S={who:0,shares:[],keys:[],log:[],docs:people.flatMap((p,i)=>Object.keys(types).slice(0,2+i%3).map((t,j)=>({id:'DOC-'+(i+1)+'0'+(j+1),person:i,name:t,issuer:types[t],verified:true})))};
+try{S=JSON.parse(localStorage.getItem('satchel-v2'))||S}catch(e){}
+let tab='Documents',q='';
+function save(m){if(m){S.log.unshift(new Date().toLocaleString()+': '+m);S.log=S.log.slice(0,30);$('#msg').textContent=m}try{localStorage.setItem('satchel-v2',JSON.stringify(S))}catch(e){}}
+function add(name,issuer,verified){const d={id:'DOC-'+rand(3),person:S.who,name,issuer,verified};S.docs.push(d);save('Added '+name+' for '+people[S.who]);return d}
+function list(){
+ const d=S.docs.filter(x=>x.person===S.who&&(x.name+x.issuer).toLowerCase().includes(q.toLowerCase()));
+ $('#list').innerHTML=d.map(x=>`<div class="doc"><div><strong>${esc(x.name)}</strong><div class="mute">${esc(x.issuer)}, ${x.id}<br>${x.verified?'✓ Issued by a sample issuer':'Self-added, not verified'}</div></div><div class="row"><button data-a="share" data-id="${x.id}">Share for 10 minutes</button><button data-a="del" data-id="${x.id}">Delete</button></div></div>`).join('')||'<p>No documents to show. Get a sample one above, or clear your search.</p>';
+}
+const views={
+Documents:()=>`<div class="row"><label for="who">Sample person</label><select id="who">${people.map((p,i)=>`<option value="${i}" ${i===S.who?'selected':''}>${p}</option>`).join('')}</select></div><div class="row"><select id="type" aria-label="Document type">${Object.keys(types).map(t=>`<option>${t}</option>`).join('')}</select><button class="go" data-a="issue">Get sample document</button></div>
+<div class="row"><input id="own" placeholder="Name of your own document" aria-label="Document name"><button data-a="own">Add document</button></div>
+<div class="row"><input id="q" type="search" placeholder="Search documents" aria-label="Search" value="${esc(q)}"></div><div id="list"></div>`,
+Verify:()=>`<p>Enter a share code to check which document it points to. Codes work only in this browser.</p><div class="row"><input id="code" placeholder="Share code" aria-label="Share code"><button class="go" data-a="verify">Verify code</button></div>`,
+'API keys':()=>`<p>These keys are for practice. They work only with the simulated API on this page. Agents use the separate key set in Netlify.</p><div class="row"><select id="perm" aria-label="Key permission"><option value="">Read only</option><option value="1">Read and write</option></select><button class="go" data-a="newkey">Create API key</button></div>
+${S.keys.map(k=>`<div class="doc"><div><code>${k.k}</code><div class="mute">${k.write?'Read and write':'Read only'}, ${k.used} requests</div></div><button data-a="revoke" data-id="${k.k}">Revoke key</button></div>`).join('')}
+<h2>Try a request</h2><div class="row"><input id="key" placeholder="Paste API key" aria-label="API key" value="${S.keys[0]?.k||''}"><select id="ep" aria-label="Endpoint"><option>GET /v1/people</option><option>GET /v1/documents</option><option>POST /v1/documents</option><option>GET /v1/activity</option></select><select id="target" aria-label="Person for document requests">${people.map((p,i)=>`<option value="${i}">${p}</option>`).join('')}</select><button data-a="send">Send request</button></div><pre id="out">The response appears here.</pre>`,
+Activity:()=>S.log.map(l=>`<p>${esc(l)}</p>`).join('')||'<p>Nothing yet. Add a document to start your history.</p>'
+};
+function render(){
+ $('#nav').innerHTML=Object.keys(views).map(n=>`<button data-tab="${n}" aria-current="${n===tab}">${n}</button>`).join('');
+ $('#view').innerHTML=views[tab]();
+ if(tab==='Documents')list();
+}
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;list()}});
+document.addEventListener('change',e=>{if(e.target.id==='who'){S.who=+e.target.value;save();list()}});
+function api(){
+ const k=S.keys.find(k=>k.k===$('#key').value.trim()),ep=$('#ep').value,p=+$('#target').value;
+ let r;
+ if(!k)r={status:401,error:'Invalid or revoked API key'};
+ else{k.used++;
+  if(ep.startsWith('POST')){
+   if(!k.write)r={status:403,error:'This key is read only'};
+   else{const was=S.who;S.who=p;r={status:201,data:add('API test document','Demo API',false)};S.who=was}
+  }else r={status:200,data:ep.endsWith('people')?people.map((name,id)=>({id,name})):ep.endsWith('documents')?S.docs.filter(d=>d.person===p):S.log};
+ }
+ save();const out=JSON.stringify(r,null,2),key=$('#key').value;render();$('#out').textContent=out;$('#key').value=key;$('#ep').value=ep;$('#target').value=p;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;$('#msg').textContent='';return render()}
+ const a=b.dataset.a,id=b.dataset.id;
+ if(a==='issue'){const t=$('#type').value;add(t,types[t],true)}
+ if(a==='own'){const n=$('#own').value.trim();if(!n){$('#msg').textContent='Type a document name first.';return}add(n,'Added by you',false)}
+ if(a==='del'){S.docs=S.docs.filter(d=>d.id!==id);S.shares=S.shares.filter(s=>s.id!==id);save('Deleted '+id)}
+ if(a==='share'){const code=rand(4);S.shares.push({code,id,end:Date.now()+6e5});save('Share code for '+id+': '+code);return}
+ if(a==='verify'){const s=S.shares.find(s=>s.code===$('#code').value.trim()&&s.end>Date.now()),d=s&&S.docs.find(d=>d.id===s.id);$('#msg').textContent=d?`Code is valid: ${d.name}, ${d.issuer}${d.verified?'':' (not verified)'}`:'Code is wrong or expired. Create a new one from Documents.';return}
+ if(a==='newkey'){S.keys.unshift({k:'demo_'+rand(16),write:!!$('#perm').value,used:0});save('Created an API key')}
+ if(a==='revoke'){S.keys=S.keys.filter(k=>k.k!==id);save('Revoked an API key')}
+ if(a==='send'){api();return}
+ render();
+});
+render();
+</script>
+</body>
+</html>
